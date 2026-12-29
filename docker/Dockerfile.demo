@@ -1,0 +1,50 @@
+# enpheeph (IROS 2022) - replication image: released raw results + fault injection
+# with the released CIFAR10 weights.
+#
+# Build (from the repository root, with its git history):
+#   docker build -f docker/Dockerfile.demo -t osrr/alexei95__enpheeph:demo .
+# Run the default demo (recomputes the statements of the paper from the released results):
+#   docker run --rm osrr/alexei95__enpheeph:demo
+# Injection runs (GPU, CIFAR10): see CLAUDE.md
+#
+# Versions follow papers/iros2022/README.md and requirements.txt (Python 3.9, CUDA 10.2,
+# PyTorch 1.9.1, Lightning 1.5.2, Flash 0.5.2, CuPy 9.6); everything that they leave open
+# is resolved as of December 2021.
+FROM condaforge/miniforge3:24.3.0-0
+
+RUN mamba create -y -q -n enph -c conda-forge \
+        python=3.9.7 cupy=9.6.0 cudatoolkit=10.2 "numpy=1.21" pip=21.3.1 setuptools=59.5.0 \
+    && mamba clean -afy
+ENV PATH=/opt/conda/envs/enph/bin:$PATH \
+    LD_LIBRARY_PATH=/opt/conda/envs/enph/lib \
+    PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 CUPY_CACHE_IN_MEMORY=1
+
+RUN pip install --no-cache-dir --no-deps \
+        https://download.pytorch.org/whl/cu102/torch-1.9.1%2Bcu102-cp39-cp39-linux_x86_64.whl \
+        https://download.pytorch.org/whl/cu102/torchvision-0.10.1%2Bcu102-cp39-cp39-linux_x86_64.whl \
+    && pip install --no-cache-dir uv==0.4.30
+RUN uv pip install --no-cache --python /opt/conda/envs/enph/bin/python --exclude-newer 2021-12-15 \
+        "torch==1.9.1+cu102" "torchvision==0.10.1+cu102" "numpy>=1.21,<1.22" "setuptools==59.5.0" \
+        "lightning-flash[image]==0.5.2" "pytorch-lightning==1.5.2" \
+        "sqlalchemy>=1.4.20,<2" pandas matplotlib pytest \
+    && pip install --no-cache-dir --no-deps pytorchfi==0.6.0 torchinfo==1.6.3
+
+# HEAD of the repository needs Python 3.10 and has moved the modules that the scripts of
+# the paper import, so the library is taken from the commit that added these scripts
+# (9afdfa3, June 2022). The scripts, weights and results of the paper are those of HEAD.
+ARG ENPHEEPH_COMMIT=9afdfa3
+RUN useradd -m -u 1001 runner && mkdir -p /out /data && chown runner /out /data
+COPY . /opt/repo
+RUN git config --global --add safe.directory /opt/repo \
+    && mkdir -p /opt/enpheeph \
+    && git -C /opt/repo archive "$ENPHEEPH_COMMIT" . ":(exclude)papers" | tar -x -C /opt/enpheeph \
+    && rm -rf /opt/repo/.git \
+    && pip install --no-cache-dir --no-deps "setuptools_scm<8" wheel \
+    && SETUPTOOLS_SCM_PRETEND_VERSION=0.1 pip install --no-cache-dir --no-deps /opt/enpheeph
+
+USER runner
+ENV HOME=/home/runner
+WORKDIR /home/runner
+ENV OUT_DIR=/out DATA_DIR=/data
+ENTRYPOINT []
+CMD ["python", "/opt/repo/docker/recompute_released.py"]

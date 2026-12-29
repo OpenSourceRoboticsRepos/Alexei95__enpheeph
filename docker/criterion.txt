@@ -1,0 +1,27 @@
+CRITERION - enpheeph (IROS 2022) - written 2026-12-28, before any scored run or recomputation
+Level 1 (authors' released csv/txt). "Lowest accuracy over the layers per fault rate", as in the paper.
+ Statements: S1 ResNet18 outputs reach ~10 %; S2 some rate near 5e-3 stays above random; S3 VGG11 outputs 84 -> 45 % at 7e-7;
+ S4 VGG11 peaks back to ~65 %; S5 SNN first drop at 6e-2 (one of outputs/weights); S6 SNN outputs lose at most ~30 points;
+ S7 SNN weights high until 7e-1; S8 quantised ResNet18 first notable drop ~9e-7; S9 quantised VGG11 ~25 % at ~3e-5;
+ S10 quantised VGG11 above random between 8e-3 and 8e-2; S11 quantised SNN constant until 7e-3; S12 sparse: VGG11 range ~20 points,
+ larger than ResNet18; S13 enpheeph overhead < 20 %; S14 PyTorchFI ~200 % at 100 000 faults.
+ Tolerance: accuracy +-3 points; fault rate +-1 sweep step. "Notable drop" = first rate with lowest accuracy > 5 points under fault-free.
+Level 2 (own runs, authors' injector_script.py main(), released weights, full CIFAR10 test set, GPU). FIXED SAMPLE:
+ R1 VGG11, output faults, rate 7e-7, all layers, seed 42 (authors' seed, sweep order kept so that the random draws can match theirs)
+ R2 ResNet18, output faults, rate 5e-3, all layers, seed 42, same way
+ R3 VGG11, output faults, rate 7e-7, all layers, seeds 1 and 2 (is the drop a property or one draw?)
+ R4 VGG11, quantised outputs, rate 3e-5, all layers, seed 42
+ The rest of the sweep, the weight and sparse injections and the SNN (DVS128 Gesture refuses automated download) are not re-run.
+ P1 fault-free accuracy within 0.5 points of the released csv (84.83 / 92.52 %)
+ P2 R1 lowest accuracy 45 +-10 %       P3 R2 lowest accuracy <= 15 %      P4 R4 lowest accuracy 25 +-10 %
+ P5 overhead: enpheeph output faults (AlexNet, batch 10000, 1e4 and 1e5 faults, GPU, >= 30 repetitions, median, data loading included as in
+    the authors' PyTorchFI script) < 20 %; PyTorchFI at 1e5 faults larger than enpheeph.
+ R3 is reported, not scored.
+Decision: SUCCESS is not available, because the spiking part cannot be re-run. PARTIAL: P1 and at least one of P2-P5 hold.
+ FAILED: the framework does not run or P1 fails. NOT_REPLICABLE: weights cannot be loaded or no data.
+
+ADDENDUM 2026-12-28, after the level 1 recomputation and before any run of level 2 (nothing above is changed):
+ The released csv has the VGG11 drop to 46 % at 6e-7, not at 7e-7 (there 84.8 %), and ResNet18 at 5e-3 has 48 %, not 10 %.
+ So P2 and P3, written from the text of the paper, are expected to FAIL if the replay is exact. They stay as they are. Added, reported separately:
+ R1b VGG11 output faults, 6e-7, seeds 42, 1, 2; R2b ResNet18 output faults, 4e-3, seed 42.
+ X  per (layer, rate) agreement of R1, R1b, R2, R2b, R4 with the released csv: share of tests within 1 point of accuracy.
